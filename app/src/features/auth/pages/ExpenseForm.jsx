@@ -534,6 +534,10 @@ const ExpenseForm = () => {
               </div>
             </form>
 
+            <button type="button" className="nl-manual-link" onClick={() => navigate('/mypage/statementImport')}>
+              은행 앱 스크린샷으로 한꺼번에 가져오기
+            </button>
+            <br />
             <button type="button" className="nl-manual-link" onClick={() => setShowManualEntry(true)}>
               {formData.type === '수입' ? '직접 입력할게요' : '영수증으로 등록하거나 직접 입력할게요'}
             </button>

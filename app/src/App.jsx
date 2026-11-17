@@ -12,6 +12,7 @@ import RegisterPage from './features/auth/pages/RegisterPage';
 import LoginPage from './features/auth/pages/LoginPage';
 import ResetPasswordPage from "./features/auth/pages/ResetPasswordPage";
 import ExpensePage from './features/auth/pages/ExpensePage';
+import StatementImportPage from "./features/auth/pages/StatementImportPage";
 import FixedTransPage from "./features/auth/pages/FixedTransPage";
 import KakaoCallback from "./features/auth/pages/KakaoCallback";
 import CoachChatPage from "./features/coaching/CoachChatPage";
@@ -84,6 +85,7 @@ function App() {
           {/* 캘린더뷰가 가계부 기능을 흡수하면서 대체됨. 기존 링크/북마크가 안 깨지도록 리다이렉트만 유지 */}
           <Route path="myAccountBook" element={<Navigate to="/mypage/calendarView" replace />} />
           <Route path='expenseForm' element={<ExpensePage/>}/>
+          <Route path="statementImport" element={<StatementImportPage />} />
           <Route path="fixedTrans" element={<FixedTransPage />} />
           <Route path="coaching/chat/:threadId" element={<CoachChatPage />} />
           <Route path="coaching/report" element={<GrowthReportPage />} />

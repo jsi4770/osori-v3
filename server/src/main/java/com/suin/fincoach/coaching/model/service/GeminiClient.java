@@ -133,4 +133,25 @@ public class GeminiClient {
 		return turn("user", text);
 	}
 
+	// 이미지(스크린샷 등) 입력용 part — base64 인라인 데이터로 Gemini 비전에 전달한다.
+	@SuppressWarnings("unchecked")
+	public JSONObject inlineImagePart(String mimeType, byte[] data) {
+		JSONObject inline = new JSONObject();
+		inline.put("mime_type", mimeType);
+		inline.put("data", java.util.Base64.getEncoder().encodeToString(data));
+		JSONObject part = new JSONObject();
+		part.put("inline_data", inline);
+		return part;
+	}
+
+	@SuppressWarnings("unchecked")
+	public JSONObject userTurnWithParts(java.util.List<JSONObject> parts) {
+		JSONObject turn = new JSONObject();
+		turn.put("role", "user");
+		JSONArray arr = new JSONArray();
+		arr.addAll(parts);
+		turn.put("parts", arr);
+		return turn;
+	}
+
 }
