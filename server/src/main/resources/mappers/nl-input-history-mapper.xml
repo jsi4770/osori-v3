@@ -26,13 +26,4 @@
 			UPDATED_AT = CURRENT_TIMESTAMP
 	</insert>
 
-	<select id="selectTopTexts" resultType="string">
-		SELECT INPUT_TEXT
-		FROM NL_INPUT_HISTORY
-		WHERE USER_ID = #{userId}
-		  AND TYPE = #{type}
-		ORDER BY USE_COUNT DESC, UPDATED_AT DESC
-		FETCH FIRST #{limit} ROWS ONLY
-	</select>
-
 </mapper>

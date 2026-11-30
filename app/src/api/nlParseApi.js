@@ -12,11 +12,6 @@ export const nlParseApi = {
         const response = await api.post('/nlparse/learn', { userId, merchant, category, type, text });
         return response.data;
     },
-
-    getExamples: async ({ userId, type = 'OUT' }) => {
-        const response = await api.get('/nlparse/examples', { params: { userId, type } });
-        return response.data;
-    },
 };
 
 export default nlParseApi;

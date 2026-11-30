@@ -3,7 +3,6 @@ package com.suin.fincoach.nlparse.model.service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,9 +71,6 @@ public class NlExpenseParseServiceImpl implements NlExpenseParseService {
 	// LLM 확신도 상한(1.0 고정 방지)과, 가맹점 없이 카테고리만 추측한 경우의 상한(임계 0.7 미만 → 확인 UI).
 	private static final double MAX_LLM_CONFIDENCE = 0.9;
 	private static final double NO_MERCHANT_CONFIDENCE_CAP = 0.65;
-
-	// 예시 칩 개수(개인화 이력이 있을 때). 정적 기본 예시 개수와 맞춤.
-	private static final int EXAMPLE_LIMIT = 3;
 
 	// 서버 기본 타임존이 흔들려도(Railway 등) "오늘"은 항상 한국 기준이어야 한다 —
 	// FincoachApplication에서 JVM 기본 타임존을 이미 Asia/Seoul로 고정했지만, 여기서도
@@ -281,12 +277,6 @@ public class NlExpenseParseServiceImpl implements NlExpenseParseService {
 					.build();
 			nlInputHistoryDao.upsert(sqlSession, history);
 		}
-	}
-
-	@Override
-	public List<String> getExamples(int userId, String type) {
-		List<String> texts = nlInputHistoryDao.selectTopTexts(sqlSession, userId, normalizeType(type), EXAMPLE_LIMIT);
-		return texts == null ? Collections.emptyList() : texts;
 	}
 
 	private String normalizeType(String type) {
