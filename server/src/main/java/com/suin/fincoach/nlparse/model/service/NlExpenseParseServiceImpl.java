@@ -27,6 +27,7 @@ import com.suin.fincoach.nlparse.model.dao.NlParseLogDao;
 import com.suin.fincoach.nlparse.model.vo.MerchantCategoryCache;
 import com.suin.fincoach.nlparse.model.vo.NlInputHistory;
 import com.suin.fincoach.nlparse.model.vo.NlParseLog;
+import com.suin.fincoach.nlparse.util.MerchantNormalizer;
 import com.suin.fincoach.nlparse.util.RegexExpenseParser;
 
 import lombok.extern.slf4j.Slf4j;
@@ -67,6 +68,10 @@ public class NlExpenseParseServiceImpl implements NlExpenseParseService {
 
 	// 이 값 미만이면 원탭 확인 UI를 거치고, 이상이면 확인 없이 바로 저장한다.
 	private static final double CONFIDENCE_THRESHOLD = 0.7;
+
+	// LLM 확신도 상한(1.0 고정 방지)과, 가맹점 없이 카테고리만 추측한 경우의 상한(임계 0.7 미만 → 확인 UI).
+	private static final double MAX_LLM_CONFIDENCE = 0.9;
+	private static final double NO_MERCHANT_CONFIDENCE_CAP = 0.65;
 
 	// 예시 칩 개수(개인화 이력이 있을 때). 정적 기본 예시 개수와 맞춤.
 	private static final int EXAMPLE_LIMIT = 3;
@@ -257,7 +262,7 @@ public class NlExpenseParseServiceImpl implements NlExpenseParseService {
 	public void learn(int userId, String merchant, String category, String type, String rawText) {
 		String txType = normalizeType(type);
 
-		if (merchant != null && !merchant.isBlank() && category != null && !category.isBlank()) {
+		if (!MerchantNormalizer.isGeneric(merchant) && category != null && !category.isBlank()) {
 			MerchantCategoryCache cache = MerchantCategoryCache.builder()
 					.userId(userId)
 					.merchant(normalizeMerchant(txType, merchant))
@@ -401,7 +406,27 @@ public class NlExpenseParseServiceImpl implements NlExpenseParseService {
 	// 캐시 키에 type을 접두어로 섞어 넣어(예: "in::회사") 스키마 변경 없이 수입/지출 가맹점 캐시를 분리한다
 	// — "회사"가 수입원과 지출처 양쪽으로 쓰이는 경우처럼 이름이 겹쳐도 서로 다른 카테고리로 안전하게 학습된다.
 	private String normalizeMerchant(String txType, String merchant) {
-		return txType + "::" + merchant.trim().toLowerCase();
+		return txType + "::" + MerchantNormalizer.cacheKey(merchant);
+	}
+
+	// 범용명사("편의점/약국")는 가맹점이 아니므로 버리고, 별칭("스벅")은 대표명("스타벅스")으로 통일한다.
+	private String cleanMerchant(String merchant) {
+		if (merchant == null || MerchantNormalizer.isGeneric(merchant)) {
+			return null;
+		}
+		return MerchantNormalizer.canonical(merchant);
+	}
+
+	// LLM 자기 보고 확신도는 거의 항상 1.0이라 그대로 쓰면 확인 UI(임계 0.7)가 무력화된다 —
+	// 서버가 아는 신호로 상한을 건다. (캐시 적중 시에는 아래에서 0.95 이상으로 다시 올라간다.)
+	private double calibrateConfidence(double llmConfidence, String category, String merchant) {
+		double c = Math.max(0.0, Math.min(llmConfidence, MAX_LLM_CONFIDENCE));
+		if ("기타".equals(category)) {
+			c = Math.min(c, 0.5); // 분류 실패/불명
+		} else if (merchant == null) {
+			c = Math.min(c, NO_MERCHANT_CONFIDENCE_CAP); // 근거가 되는 가맹점이 없음
+		}
+		return c;
 	}
 
 	private LocalDate resolveLlmDate(String rawDate, LocalDate today) {
