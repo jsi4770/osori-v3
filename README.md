@@ -5,6 +5,7 @@
 - 프론트엔드: https://fincoach-app-beta.vercel.app
 - 백엔드 API: https://fincoach-api-production.up.railway.app
 - 제품 요구사항: [`docs/PRD.md`](docs/PRD.md)
+- 개발 일지: [`docs/DEVLOG.md`](docs/DEVLOG.md)
 
 ## 무엇이 다른가
 
@@ -23,7 +24,7 @@
 |---|---|
 | 프론트엔드 | React 19 (Vite) · Axios · React Router · Chart.js |
 | 백엔드 | Spring Boot 3 · Java 17 · MyBatis · PostgreSQL |
-| AI 코칭 | Google Gemini API (무료 티어, `gemini-2.5-flash`) — Mock 폴백 내장 |
+| AI 코칭 | Google Gemini API (무료 티어, `gemini-3.5-flash-lite` — 일 500회) — Mock 폴백 내장 |
 | 영수증 OCR | Naver CLOVA OCR (종량제, 기본 비활성화) |
 | 환율(외화 입력) | 한국수출입은행 환율 API(무료·과거 영업일 조회) → open.er-api.com 교차환율(키 불필요) → 하드코딩 폴백. `(통화,날짜)` 영구 캐싱 |
 | 배포 | 백엔드: Railway · 프론트엔드: Vercel |
