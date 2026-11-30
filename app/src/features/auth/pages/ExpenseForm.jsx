@@ -5,17 +5,13 @@ import transApi from '../../../api/transApi';
 import nlParseApi from '../../../api/nlParseApi';
 import installmentApi from '../../../api/installmentApi';
 import { useAuth } from '../../../context/AuthContext';
-import { IconReceipt, IconArrowUp, IconSparkle, IconBolt } from '../../../components/icons';
+import { IconReceipt, IconArrowUp, IconSparkle } from '../../../components/icons';
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from '../../../constants/categories';
 import { CategoryIcon } from '../../../components/icons/categoryIcons';
 import { CURRENCIES, DEFAULT_CURRENCY, currencyMeta, isForeign } from '../../../constants/currencies';
 import fxApi from '../../../api/fxApi';
 import { useFeedback } from '../../../context/FeedbackContext';
 import useCategories from '../../../hooks/useCategories';
-
-// 문장 입력이 감이 안 잡히는 사용자를 위한 예시 — 탭하면 그대로 입력창에 채워진다.
-const NL_EXPENSE_EXAMPLES = ['올리브영 마스크팩 2천원', '어제 친구랑 밥 3만원', '택시 12000원'];
-const NL_INCOME_EXAMPLES = ['이번 달 월급 250만원', '용돈 10만원', '예금 이자 3200원'];
 
 const ExpenseForm = () => {
   const { user } = useAuth();
@@ -33,7 +29,6 @@ const ExpenseForm = () => {
   // 지출 등록의 기본 화면은 AI 빠른 입력 — 영수증/직접 입력은 필요할 때만 펼친다.
   const [showManualEntry, setShowManualEntry] = useState(false);
   // 이 사용자가 자주/최근에 쓴 문장 — 있으면 정적 예시 대신 이걸 보여준다.
-  const [personalExamples, setPersonalExamples] = useState([]);
   const fileInputRef = useRef(null);
 
   const getToday = () => {
@@ -72,16 +67,6 @@ const ExpenseForm = () => {
   const apiType = formData.type === '수입' ? 'IN' : 'OUT';
   const [currentCategories] = useCategories(user?.userId, apiType);
 
-  useEffect(() => {
-    if (!user?.userId) return;
-    let cancelled = false;
-    nlParseApi.getExamples({ userId: user.userId, type: apiType })
-      .then((data) => { if (!cancelled) setPersonalExamples(data?.examples || []); })
-      .catch(() => { if (!cancelled) setPersonalExamples([]); });
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.userId, formData.type]);
-
   // 통화나 거래일이 바뀌면 환율을 다시 불러온다(원화면 초기화). 입력 중 과도한 호출을 막으려 200ms 디바운스.
   useEffect(() => {
     const foreign = isForeign(formData.currency);
@@ -108,6 +93,20 @@ const ExpenseForm = () => {
 
   const handleTypeToggle = (type) => {
     const newCategories = type === '수입' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+    // 수동 폼(AI 인식 결과 "수정" 포함)에서 수입/지출만 바로잡는 경우: 입력값은 유지하고
+    // 카테고리만 새 유형에 없으면 기본값으로, 할부는 지출 전용이라 수입이 되면 비운다.
+    if (showManualEntry) {
+      if (type === formData.type) return;
+      setFormData(prev => ({
+        ...prev,
+        type,
+        category: newCategories.includes(prev.category) ? prev.category : newCategories[0],
+        installmentMonths: type === '수입' ? '' : prev.installmentMonths,
+      }));
+      if (type === '수입') setPreviewUrl(null);
+      setNlText('');
+      return;
+    }
     setFormData({
       ...formData,
       type: type,
@@ -225,11 +224,6 @@ const ExpenseForm = () => {
   const handleNlTextChange = (e) => {
     setNlText(e.target.value);
     setNlParsed(null); // 문장을 다시 고치면 이전 미리보기는 지운다
-  };
-
-  const applyExample = (example) => {
-    setNlText(example);
-    setNlParsed(null);
   };
 
   // 파싱 결과를 그대로 저장(자동 저장 또는 원탭 확인 "저장" 선택 시). apiType: "IN" | "OUT"
@@ -476,7 +470,10 @@ const ExpenseForm = () => {
                       <span className="nl-parsed-dot">·</span>
                       <span className="nl-parsed-title">{pTitle}</span>
                       <span className="nl-parsed-dot">·</span>
-                      <span className="nl-parsed-amt">{Number(p.amount).toLocaleString()}원</span>
+                      <span
+                        className="nl-parsed-amt"
+                        style={{ color: nlParsed.apiType === 'IN' ? 'var(--income-color)' : 'var(--expense-color)' }}
+                      >{nlParsed.apiType === 'IN' ? '+' : '-'}{Number(p.amount).toLocaleString()}원</span>
                       {p.installmentMonths > 1 && (
                         <span className="nl-parsed-badge">{p.installmentMonths}개월 할부</span>
                       )}
@@ -509,29 +506,6 @@ const ExpenseForm = () => {
                   </div>
                 );
               })()}
-
-              <div className="nl-hero-examples">
-                <span className="nl-hero-examples-label">
-                  {personalExamples.length > 0 ? '자주 쓰는 문장' : '이렇게 말해보세요'}
-                </span>
-                <div className="nl-hero-example-chips">
-                  {(personalExamples.length > 0
-                    ? personalExamples
-                    : (formData.type === '수입' ? NL_INCOME_EXAMPLES : NL_EXPENSE_EXAMPLES)
-                  ).map((example) => (
-                    <button
-                      key={example}
-                      type="button"
-                      className="nl-hero-example-chip"
-                      onClick={() => applyExample(example)}
-                      disabled={nlParsing}
-                    >
-                      <IconBolt size={12} />
-                      {example}
-                    </button>
-                  ))}
-                </div>
-              </div>
             </form>
 
             <button type="button" className="nl-manual-link" onClick={() => navigate('/mypage/statementImport')}>
