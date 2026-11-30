@@ -31,6 +31,16 @@ public class GeminiClient {
 			"https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s";
 
 	private final RestTemplate restTemplate = new RestTemplate();
+
+	// 직전 호출이 한도 초과(429)로 실패했는지 — 스레드(요청)별로 보관해 호출부가 사용자에게 정확한 안내를 하게 한다.
+	private static final ThreadLocal<Boolean> QUOTA_EXCEEDED = new ThreadLocal<>();
+
+	// 직전 call()이 429로 끝났는지 읽고 지운다.
+	public boolean consumeQuotaExceeded() {
+		boolean v = Boolean.TRUE.equals(QUOTA_EXCEEDED.get());
+		QUOTA_EXCEEDED.remove();
+		return v;
+	}
 	private final JSONParser jsonParser = new JSONParser();
 
 	// 자유 텍스트 응답(넛지/채팅/트렌드 코칭 멘트 등)
@@ -58,6 +68,7 @@ public class GeminiClient {
 	}
 
 	private String call(String systemPrompt, JSONArray contents, JSONObject responseSchema) {
+		QUOTA_EXCEEDED.remove();
 		try {
 			JSONObject systemInstruction = new JSONObject();
 			JSONArray sysParts = new JSONArray();
@@ -93,7 +104,13 @@ public class GeminiClient {
 					int code = e.getStatusCode().value();
 					// 원인 파악용: 상태코드와 응답 본문(키는 URL에만 있고 본문엔 없음)을 남긴다.
 					log.warn("Gemini 호출 실패 (시도 {}/2) status={} body={}", attempt, code, truncate(e.getResponseBodyAsString(), 600));
-					boolean transientError = code == 429 || code >= 500;
+					if (code == 429) {
+						QUOTA_EXCEEDED.set(true);
+					}
+					// 일일 한도 초과는 몇 초 뒤 재시도해도 소용없으므로 곧바로 포기한다.
+					String errBody = e.getResponseBodyAsString();
+					boolean dailyQuota = errBody != null && (errBody.contains("per day") || errBody.contains("PerDay"));
+					boolean transientError = (code == 429 && !dailyQuota) || code >= 500;
 					if (!transientError || attempt == 2) {
 						return null;
 					}

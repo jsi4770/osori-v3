@@ -28,6 +28,8 @@ public class StatementImportController {
 	private StatementImportService service;
 	@Autowired
 	private GeminiCallBudget geminiCallBudget;
+	@Autowired
+	private com.suin.fincoach.coaching.model.service.GeminiClient geminiClient;
 
 	@Value("${coaching.llm.enabled:false}")
 	private boolean llmEnabled;
@@ -56,6 +58,11 @@ public class StatementImportController {
 					.body(Map.of("message", "오늘의 AI 호출 한도(" + dailyLimit + "회)를 초과했습니다. 잠시 후 다시 시도해주세요."));
 		}
 		List<StatementItem> items = service.parse(userId, images);
+		if (items == null && geminiClient.consumeQuotaExceeded()) {
+			// 읽기 실패와 구분: Gemini 사용량 한도(무료 티어 일일 한도 등)에 걸린 경우
+			return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+					.body(Map.of("message", "AI 사용량 한도에 도달했어요. 잠시 후(또는 내일) 다시 시도해주세요."));
+		}
 		if (items == null) {
 			return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
 					.body(Map.of("message", "스크린샷을 읽지 못했어요. 다시 시도하거나 더 선명한 화면으로 올려주세요."));
