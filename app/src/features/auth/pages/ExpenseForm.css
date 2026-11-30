@@ -237,8 +237,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
+  width: 40px;
+  height: 40px;
   padding: 0; /* 브라우저 기본 버튼 패딩이 아이콘을 줄이지 않게 */
   border: none;
   border-radius: 50%;
@@ -442,7 +442,7 @@
 @media (max-width: 768px) {
   .nl-prompt-bar { padding: 6px 6px 6px 20px; }
   .nl-prompt-input { min-height: 46px; font-size: 1.1rem; }
-  .nl-prompt-send { width: 42px; height: 42px; }
+  .nl-prompt-send { width: 38px; height: 38px; }
 }
 
 /* 영수증 자동 채우기 — 큰 점선 박스 대신 슬림한 스트립 버튼 */
