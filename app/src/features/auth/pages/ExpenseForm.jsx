@@ -430,7 +430,7 @@ const ExpenseForm = () => {
                   disabled={nlParsing || !nlText.trim()}
                   aria-label="등록"
                 >
-                  {nlParsing ? <span className="nl-prompt-spinner" /> : <IconArrowUp size={44} strokeWidth={3.2} color="#fff" />}
+                  {nlParsing ? <span className="nl-prompt-spinner" /> : <IconArrowUp size={38} strokeWidth={3} color="#fff" />}
                 </button>
               </div>
 
