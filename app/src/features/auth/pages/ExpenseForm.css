@@ -396,6 +396,44 @@
 
 .nl-manual-link:hover { color: var(--primary-color); border-color: var(--primary-color); background: var(--surface-accent); }
 
+.nl-import-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin-top: 22px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+.nl-import-card:hover { border-color: var(--primary-color); background: var(--surface-accent); }
+.nl-import-card:active { transform: scale(0.985); }
+.nl-import-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--surface-accent);
+  color: var(--primary-color);
+}
+.nl-import-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.nl-import-text strong { font-size: 0.98rem; font-weight: 800; color: var(--text-strong); letter-spacing: -0.01em; }
+.nl-import-text small { font-size: 0.8rem; font-weight: 500; color: var(--text-sub); }
+
+.nl-secondary-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
 .nl-back-link {
   margin: 0 0 18px;
 }

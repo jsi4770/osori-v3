@@ -26,8 +26,10 @@ const ExpenseForm = () => {
   // 문장 파싱 결과 미리보기. { result, apiType } — 저장/수정 버튼으로 확정하기 전 인라인으로 보여준다.
   const [nlParsed, setNlParsed] = useState(null);
   const [nlParsing, setNlParsing] = useState(false);
-  // 지출 등록의 기본 화면은 AI 빠른 입력 — 영수증/직접 입력은 필요할 때만 펼친다.
+  // 등록의 기본 화면은 문장 입력 — 영수증/직접 입력은 필요할 때만 펼친다.
   const [showManualEntry, setShowManualEntry] = useState(false);
+  // "영수증 촬영"으로 들어왔으면 수동 폼이 열리자마자 파일 선택창(카메라)을 띄운다.
+  const pickReceiptRef = useRef(false);
   // 이 사용자가 자주/최근에 쓴 문장 — 있으면 정적 예시 대신 이걸 보여준다.
   const fileInputRef = useRef(null);
 
@@ -69,6 +71,13 @@ const ExpenseForm = () => {
 
   // 통화나 거래일이 바뀌면 환율을 다시 불러온다(원화면 초기화). 입력 중 과도한 호출을 막으려 200ms 디바운스.
   useEffect(() => {
+    if (showManualEntry && pickReceiptRef.current) {
+      pickReceiptRef.current = false;
+      fileInputRef.current?.click(); // 브라우저가 막으면 조용히 무시 — 폼 맨 위 영수증 버튼으로 직접 고르면 된다
+    }
+  }, [showManualEntry]);
+
+  useEffect(() => {
     const foreign = isForeign(formData.currency);
     let cancelled = false;
     const timer = setTimeout(() => {
@@ -91,40 +100,18 @@ const ExpenseForm = () => {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [formData.currency, formData.transDate]);
 
+  // 수동 폼(AI 인식 결과 "수정" 포함)에서 수입/지출을 바로잡는다. 입력값은 유지하고,
+  // 카테고리는 새 유형에 없으면 기본값으로, 할부는 지출 전용이라 수입이 되면 비운다.
   const handleTypeToggle = (type) => {
+    if (type === formData.type) return;
     const newCategories = type === '수입' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
-    // 수동 폼(AI 인식 결과 "수정" 포함)에서 수입/지출만 바로잡는 경우: 입력값은 유지하고
-    // 카테고리만 새 유형에 없으면 기본값으로, 할부는 지출 전용이라 수입이 되면 비운다.
-    if (showManualEntry) {
-      if (type === formData.type) return;
-      setFormData(prev => ({
-        ...prev,
-        type,
-        category: newCategories.includes(prev.category) ? prev.category : newCategories[0],
-        installmentMonths: type === '수입' ? '' : prev.installmentMonths,
-      }));
-      if (type === '수입') setPreviewUrl(null);
-      setNlText('');
-      return;
-    }
-    setFormData({
-      ...formData,
-      type: type,
-      transDate: '',
-      category: newCategories[0],
-      title: '',
-      originalAmount: '',
-      currency: DEFAULT_CURRENCY,
-      memo: '',
-      installmentMonths: ''
-    });
-    setKrwOverride(false);
-    setKrwOverrideValue('');
+    setFormData(prev => ({
+      ...prev,
+      type,
+      category: newCategories.includes(prev.category) ? prev.category : newCategories[0],
+      installmentMonths: type === '수입' ? '' : prev.installmentMonths,
+    }));
     if (type === '수입') setPreviewUrl(null);
-    // 탭을 바꾸면 항상 AI 빠른 입력 화면부터 다시 보여준다(수입/지출 둘 다 지원).
-    setShowManualEntry(false);
-    setNlText('');
-    setNlParsed(null);
   };
 
   const handleChange = (e) => {
@@ -307,11 +294,11 @@ const ExpenseForm = () => {
     const text = nlText.trim();
     if (!text || nlParsing) return;
 
-    const apiType = formData.type === '수입' ? 'IN' : 'OUT';
-
     setNlParsing(true);
     try {
-      const result = await nlParseApi.parse({ userId: user?.userId, text, type: apiType });
+      // 수입/지출은 서버가 문장에서 판단한다(AUTO). 구버전 서버 응답엔 type이 없으니 지출로 본다.
+      const result = await nlParseApi.parse({ userId: user?.userId, text, type: 'AUTO' });
+      const apiType = result.type === 'IN' ? 'IN' : 'OUT';
 
       if (!result.ok) {
         toast(result.message || '금액을 찾지 못했어요. 다시 입력해주세요.', { type: 'error' });
@@ -411,32 +398,27 @@ const ExpenseForm = () => {
         )}
 
         <div className="card-header">
-          <h2 className="section-title">{formData.type === '수입' ? '수입 등록' : '지출 등록'}</h2>
-          <div className="type-toggle-container">
-            <button type="button" className={`type-btn ${formData.type === '수입' ? 'active income' : ''}`} onClick={() => handleTypeToggle('수입')}>수입</button>
-            <button type="button" className={`type-btn ${formData.type === '지출' ? 'active expense' : ''}`} onClick={() => handleTypeToggle('지출')}>지출</button>
-          </div>
+          <h2 className="section-title">등록</h2>
+          {showManualEntry && (
+            <div className="type-toggle-container">
+              <button type="button" className={`type-btn ${formData.type === '수입' ? 'active income' : ''}`} onClick={() => handleTypeToggle('수입')}>수입</button>
+              <button type="button" className={`type-btn ${formData.type === '지출' ? 'active expense' : ''}`} onClick={() => handleTypeToggle('지출')}>지출</button>
+            </div>
+          )}
         </div>
 
         {!showManualEntry && (
           <div className="nl-hero">
             <form className="nl-hero-form" onSubmit={handleNlSubmit}>
-              <span className="nl-hero-eyebrow"><IconSparkle size={14} /> AI 빠른 입력</span>
-              <h3 className="nl-hero-title">
-                {formData.type === '수입' ? '이번 수입, 문장으로 말해보세요' : '이번 지출, 문장으로 말해보세요'}
-              </h3>
-              <p className="nl-hero-subtitle">
-                {formData.type === '수입'
-                  ? '금액·출처·날짜까지 AI가 알아서 채워드려요'
-                  : '금액·카테고리·날짜까지 AI가 알아서 채워드려요'}
-              </p>
+              <h3 className="nl-hero-title">지출·수입, 문장으로 말해보세요</h3>
+              <p className="nl-hero-subtitle">금액·카테고리·날짜까지 알아서 채워드려요</p>
 
               <div className={`nl-prompt-bar ${nlParsing ? 'is-busy' : ''}`}>
                 <span className="nl-prompt-lead" aria-hidden="true"><IconSparkle size={20} /></span>
                 <input
                   type="text"
                   className="nl-prompt-input"
-                  placeholder={formData.type === '수입' ? '예: 이번 달 월급 250만원' : '예: 올리브영 마스크팩 2천원'}
+                  placeholder="예: 올리브영 마스크팩 2천원, 월급 250만원"
                   value={nlText}
                   onChange={handleNlTextChange}
                   disabled={nlParsing}
@@ -508,20 +490,33 @@ const ExpenseForm = () => {
               })()}
             </form>
 
-            <button type="button" className="nl-manual-link" onClick={() => navigate('/mypage/statementImport')}>
-              은행 앱 스크린샷으로 한꺼번에 가져오기
+            <button type="button" className="nl-import-card" onClick={() => navigate('/mypage/statementImport')}>
+              <span className="nl-import-icon" aria-hidden="true"><IconReceipt size={22} /></span>
+              <span className="nl-import-text">
+                <strong>은행 앱 스크린샷으로 한꺼번에 가져오기</strong>
+                <small>거래내역 캡처를 올리면 여러 건을 한 번에 등록해요</small>
+              </span>
             </button>
-            <br />
-            <button type="button" className="nl-manual-link" onClick={() => setShowManualEntry(true)}>
-              {formData.type === '수입' ? '직접 입력할게요' : '영수증으로 등록하거나 직접 입력할게요'}
-            </button>
+
+            <div className="nl-secondary-row">
+              <button type="button" className="nl-manual-link" onClick={() => {
+                pickReceiptRef.current = true;
+                if (formData.type === '수입') handleTypeToggle('지출'); // 영수증은 지출 전용
+                setShowManualEntry(true);
+              }}>
+                영수증 촬영
+              </button>
+              <button type="button" className="nl-manual-link" onClick={() => setShowManualEntry(true)}>
+                직접 입력
+              </button>
+            </div>
           </div>
         )}
 
         {showManualEntry && (
           <>
             <button type="button" className="nl-manual-link nl-back-link" onClick={() => setShowManualEntry(false)}>
-              ← AI로 빠르게 입력하기
+              ← 문장으로 입력하기
             </button>
 
             {formData.type === '지출' && (

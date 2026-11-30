@@ -3,9 +3,13 @@ package com.suin.fincoach.nlparse.model.service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
@@ -82,9 +86,13 @@ public class NlExpenseParseServiceImpl implements NlExpenseParseService {
 
 	@Override
 	public Map<String, Object> parse(int userId, String text, String type) {
-		String txType = normalizeType(type);
-		List<String> categories = categoriesFor(userId, txType);
-		List<String> topUsedCategories = categoryService.getTopUsedCategories(userId, txType, TOP_CATEGORY_HINT_LIMIT);
+		// AUTO: 수입/지출을 문장에서 직접 판단한다(프론트의 통합 등록 화면). 그 외는 기존처럼 type 고정.
+		final boolean auto = "AUTO".equalsIgnoreCase(type);
+		String txType = normalizeType(type); // AUTO면 일단 OUT, LLM 판단 후 확정
+		List<String> categories = auto ? mergedBothTypes(userId) : categoriesFor(userId, txType);
+		List<String> topUsedCategories = auto
+				? Collections.emptyList()
+				: categoryService.getTopUsedCategories(userId, txType, TOP_CATEGORY_HINT_LIMIT);
 		LocalDate today = LocalDate.now(KST);
 		Integer regexAmount = RegexExpenseParser.parseAmount(text);
 
@@ -92,9 +100,10 @@ public class NlExpenseParseServiceImpl implements NlExpenseParseService {
 		String source = "regex-fallback";
 		if (llmEnabled) {
 			llm = geminiClient.generateStructured(
-					buildSystemPrompt(today, txType, categories, topUsedCategories),
+					auto ? buildAutoSystemPrompt(today, categoriesFor(userId, "OUT"), categoriesFor(userId, "IN"))
+							: buildSystemPrompt(today, txType, categories, topUsedCategories),
 					buildContents(text),
-					responseSchema(categories));
+					responseSchema(categories, auto));
 			if (llm != null) {
 				source = "llm";
 			}
@@ -112,6 +121,11 @@ public class NlExpenseParseServiceImpl implements NlExpenseParseService {
 		Integer regexInstallmentMonths = RegexExpenseParser.parseInstallmentMonths(text);
 
 		if (llm != null) {
+			if (auto) {
+				// LLM이 판단한 수입/지출로 확정하고, 카테고리는 그 유형의 목록으로 검증한다.
+				txType = "IN".equalsIgnoreCase(str(llm.get("type"))) ? "IN" : "OUT";
+				categories = categoriesFor(userId, txType);
+			}
 			Integer llmAmount = toInteger(llm.get("amount"));
 			// 금액은 LLM 결과와 정규식 결과가 다르면 정규식 쪽을 신뢰한다(자릿수 오류 방지 목적의 이중 체크).
 			amount = (regexAmount != null && !regexAmount.equals(llmAmount)) ? regexAmount : llmAmount;
@@ -198,6 +212,7 @@ public class NlExpenseParseServiceImpl implements NlExpenseParseService {
 
 		Map<String, Object> result = new HashMap<>();
 		result.put("ok", true);
+		result.put("type", txType);
 		result.put("amount", amount);
 		result.put("category", category);
 		result.put("subcategory", subcategory);
@@ -289,6 +304,36 @@ public class NlExpenseParseServiceImpl implements NlExpenseParseService {
 		return categoryService.getMergedCategories(userId, txType);
 	}
 
+	// 지출/수입 카테고리를 합친 목록(중복 제거) — AUTO 모드의 응답 스키마 enum용.
+	private List<String> mergedBothTypes(int userId) {
+		Set<String> all = new LinkedHashSet<>(categoriesFor(userId, "OUT"));
+		all.addAll(categoriesFor(userId, "IN"));
+		return new ArrayList<>(all);
+	}
+
+	// 수입/지출 판단까지 맡기는 프롬프트. 방향이 문장에 드러나지 않으면 추측하지 말고 확신도를 낮추게 한다.
+	private String buildAutoSystemPrompt(LocalDate today, List<String> outCategories, List<String> inCategories) {
+		return "당신은 사용자가 자유롭게 입력한 수입 또는 지출 내역을 구조화된 데이터로 추출하는 도우미입니다. "
+				+ "오늘 날짜는 " + today + "입니다. '어제', '그제', '3일 전'처럼 상대적인 날짜 표현은 반드시 이 날짜를 "
+				+ "기준으로 계산해 yyyy-MM-dd 형식으로 답하세요. "
+				+ "type은 돈이 나간 거래면 OUT(지출), 돈이 들어온 거래면 IN(수입)입니다. 월급·용돈 받음·이자·입금·환급·"
+				+ "판매 대금은 IN, 구매·결제·식사·이체해 줌은 OUT입니다. 돈이 나갔는지 들어왔는지 문장에서 알 수 없으면 "
+				+ "지출(OUT)로 두되 confidence를 0.5 이하로 답하세요. "
+				+ "category는 type이 OUT이면 [" + String.join(", ", outCategories) + "] 중에서, type이 IN이면 ["
+				+ String.join(", ", inCategories) + "] 중에서 하나만 고르세요. 목록에 없는 카테고리를 만들지 마세요. "
+				+ "amount는 텍스트에서 명확하게 찾을 수 있는 금액(숫자만)이며, 찾을 수 없으면 추측하지 말고 0으로 답하세요. "
+				+ "currency는 기본이 KRW(원)이며, '달러'·'$'·'USD'는 USD, '엔'·'엔화'는 JPY, '유로'·'€'는 EUR, "
+				+ "'파운드'·'£'는 GBP, '위안'·'元'·'RMB'는 CNY, '대만달러'·'NT$'는 TWD로 답하세요. 외화면 amount는 환산하지 말고 "
+				+ "그 통화 기준 숫자를 그대로 넣으세요. "
+				+ "merchant는 가게/거래처/입금처 이름이 텍스트에 있을 때만 채우고, '편의점'·'약국'처럼 업종을 가리키는 "
+				+ "일반 명사는 가맹점이 아니므로 빈 문자열로 답하세요. "
+				+ "confidence는 type과 category 판단의 확신 정도를 0~1 사이 숫자로 답하세요. "
+				+ "installmentMonths는 type이 OUT일 때만, '3개월 할부'·'5만원 2개월'처럼 할부를 뜻하는 개월수를 정수로 답하고 "
+				+ "'2개월 동안' 같은 기간 표현이나 일시불, 언급 없음은 0으로 답하세요. "
+				+ "memo에는 금액·통화·날짜 표현을 모두 제거한 나머지 설명 문구만 넣고, 남는 게 없으면 빈 문자열로 답하세요. "
+				+ "입력 문장을 그대로 복사하지 마세요.";
+	}
+
 	private String buildSystemPrompt(LocalDate today, String txType, List<String> categories, List<String> topUsedCategories) {
 		boolean isIncome = "IN".equals(txType);
 		String subject = isIncome ? "수입" : "지출";
@@ -326,7 +371,7 @@ public class NlExpenseParseServiceImpl implements NlExpenseParseService {
 		return contents;
 	}
 
-	private JSONObject responseSchema(List<String> categories) {
+	private JSONObject responseSchema(List<String> categories, boolean auto) {
 		JSONObject amount = new JSONObject();
 		amount.put("type", "INTEGER");
 
@@ -374,6 +419,15 @@ public class NlExpenseParseServiceImpl implements NlExpenseParseService {
 		properties.put("memo", memo);
 		properties.put("confidence", confidence);
 		properties.put("installmentMonths", installmentMonths);
+		if (auto) {
+			JSONObject type = new JSONObject();
+			type.put("type", "STRING");
+			JSONArray typeEnum = new JSONArray();
+			typeEnum.add("OUT");
+			typeEnum.add("IN");
+			type.put("enum", typeEnum);
+			properties.put("type", type);
+		}
 
 		JSONObject schema = new JSONObject();
 		schema.put("type", "OBJECT");
@@ -381,6 +435,9 @@ public class NlExpenseParseServiceImpl implements NlExpenseParseService {
 		JSONArray required = new JSONArray();
 		required.add("amount");
 		required.add("category");
+		if (auto) {
+			required.add("type");
+		}
 		required.add("confidence");
 		schema.put("required", required);
 		return schema;
