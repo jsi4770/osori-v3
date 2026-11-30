@@ -37,7 +37,10 @@ export default function StatementImportPage() {
       if (!items.length) toast('거래내역을 찾지 못했어요. 목록이 보이는 화면으로 다시 올려주세요.', { type: 'error' });
       setRows(items);
     } catch (e) {
-      toast(e?.response?.data?.message || '분석에 실패했어요. 잠시 후 다시 시도해주세요.', { type: 'error' });
+      toast(
+        e?.response?.data?.message
+          || (e?.response?.status === 413 ? '사진 용량이 너무 커요. 장수를 줄여서 다시 올려주세요.' : '분석에 실패했어요. 잠시 후 다시 시도해주세요.'),
+        { type: 'error' });
     } finally {
       setLoading(false);
     }

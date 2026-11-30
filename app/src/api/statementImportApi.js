@@ -1,4 +1,5 @@
 import api from "./axios";
+import { compressImage } from "./compressImage";
 
 export const statementImportApi = {
 
@@ -6,7 +7,8 @@ export const statementImportApi = {
     parse: async ({ userId, files }) => {
         const form = new FormData();
         form.append('userId', userId);
-        files.forEach((f) => form.append('images', f));
+        const small = await Promise.all(files.map(compressImage));
+        small.forEach((f) => form.append('images', f));
         const response = await api.post('/trans/import/parse', form, {
             headers: { 'Content-Type': 'multipart/form-data' },
             timeout: 60000,
