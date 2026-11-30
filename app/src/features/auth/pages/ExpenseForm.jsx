@@ -430,7 +430,7 @@ const ExpenseForm = () => {
                   disabled={nlParsing || !nlText.trim()}
                   aria-label="등록"
                 >
-                  {nlParsing ? <span className="nl-prompt-spinner" /> : <IconArrowUp size={36} strokeWidth={3} color="#fff" />}
+                  {nlParsing ? <span className="nl-prompt-spinner" /> : <IconArrowUp size={44} strokeWidth={3.2} color="#fff" />}
                 </button>
               </div>
 
@@ -493,8 +493,8 @@ const ExpenseForm = () => {
             <button type="button" className="nl-import-card" onClick={() => navigate('/mypage/statementImport')}>
               <span className="nl-import-icon" aria-hidden="true"><IconReceipt size={22} /></span>
               <span className="nl-import-text">
-                <strong>은행 앱 스크린샷으로 한꺼번에 가져오기</strong>
-                <small>거래내역 캡처를 올리면 여러 건을 한 번에 등록해요</small>
+                <strong>은행 앱 캡처로 한 번에</strong>
+                <small>여러 건을 한 번에 등록해요</small>
               </span>
             </button>
 
