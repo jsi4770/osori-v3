@@ -132,11 +132,11 @@ public class NlExpenseParseServiceImpl implements NlExpenseParseService {
 
 			category = normalizeCategory(str(llm.get("category")), categories);
 			subcategory = blankToNull(str(llm.get("subcategory")));
-			merchant = blankToNull(str(llm.get("merchant")));
+			merchant = cleanMerchant(blankToNull(str(llm.get("merchant"))));
 			String llmMemo = str(llm.get("memo"));
 			// LLM이 memo를 안 주면 원문 전체 대신 금액·날짜만 제거한 나머지를 쓴다.
 			memo = (llmMemo == null || llmMemo.isBlank()) ? RegexExpenseParser.stripAmountAndDate(text) : llmMemo;
-			confidence = toDouble(llm.get("confidence"), 0.5);
+			confidence = calibrateConfidence(toDouble(llm.get("confidence"), 0.5), category, merchant);
 			date = resolveLlmDate(str(llm.get("date")), today);
 
 			Integer llmInstallmentMonths = toInteger(llm.get("installmentMonths"));
