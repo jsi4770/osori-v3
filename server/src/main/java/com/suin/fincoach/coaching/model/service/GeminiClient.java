@@ -24,7 +24,7 @@ public class GeminiClient {
 	@Value("${gemini.api.key:CHANGE_ME}")
 	private String geminiApiKey;
 
-	@Value("${gemini.model:gemini-2.5-flash}")
+	@Value("${gemini.model:gemini-3.5-flash-lite}")
 	private String geminiModel;
 
 	private static final String GEMINI_URL =

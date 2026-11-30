@@ -56,7 +56,7 @@ coaching.llm.enabled=false
 # Safety cap: max real Gemini calls per day (protects the free-tier quota from runaway/accidental usage).
 coaching.llm.daily-limit=50
 gemini.api.key=CHANGE_ME
-gemini.model=gemini-2.5-flash
+gemini.model=gemini-3.5-flash-lite
 
 # 외화(FX) 거래 — 수기/자연어 입력에서 통화를 골라 원화로 환산해 저장한다(MYTRANS.ORIGINAL_AMOUNT는 항상 원화).
 # fx.enabled=false면 원격 환율을 조회하지 않고 아래 fx.fallback.* 근사치만 쓴다(기능은 동작하되 "추정" 표시).
