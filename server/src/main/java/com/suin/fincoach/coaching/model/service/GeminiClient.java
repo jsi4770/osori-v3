@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 
 import lombok.extern.slf4j.Slf4j;
@@ -79,16 +80,34 @@ public class GeminiClient {
 			HttpEntity<String> entity = new HttpEntity<>(body.toString(), headers);
 
 			String url = String.format(GEMINI_URL, geminiModel, geminiApiKey);
-			ResponseEntity<String> response = restTemplate.postForEntity(url, entity, String.class);
-
-			if (response.getStatusCode() == HttpStatus.OK) {
-				return response.getBody();
+			// 일시적 오류(429 한도/503 과부하/5xx)는 한 번만 재시도한다.
+			for (int attempt = 1; attempt <= 2; attempt++) {
+				try {
+					ResponseEntity<String> response = restTemplate.postForEntity(url, entity, String.class);
+					if (response.getStatusCode() == HttpStatus.OK) {
+						return response.getBody();
+					}
+					log.warn("Gemini 응답 상태 이상: {}", response.getStatusCode());
+					return null;
+				} catch (HttpStatusCodeException e) {
+					int code = e.getStatusCode().value();
+					// 원인 파악용: 상태코드와 응답 본문(키는 URL에만 있고 본문엔 없음)을 남긴다.
+					log.warn("Gemini 호출 실패 (시도 {}/2) status={} body={}", attempt, code, truncate(e.getResponseBodyAsString(), 600));
+					boolean transientError = code == 429 || code >= 500;
+					if (!transientError || attempt == 2) {
+						return null;
+					}
+					Thread.sleep(1500);
+				}
 			}
-			log.warn("Gemini 응답 상태 이상: {}", response.getStatusCode());
 		} catch (Exception e) {
-			log.warn("Gemini 호출 실패: {}", e.getMessage());
+			log.warn("Gemini 호출 실패: {}", e.toString());
 		}
 		return null;
+	}
+
+	private static String truncate(String s, int max) {
+		return s == null ? null : (s.length() <= max ? s : s.substring(0, max) + "...");
 	}
 
 	private String parseText(String responseBody) {
@@ -96,10 +115,13 @@ public class GeminiClient {
 			JSONObject root = (JSONObject) jsonParser.parse(responseBody);
 			JSONArray candidates = (JSONArray) root.get("candidates");
 			if (candidates == null || candidates.isEmpty()) {
+				// 입력이 차단된 경우 promptFeedback.blockReason 에 이유가 담긴다.
+				log.warn("Gemini 응답에 candidates 없음 promptFeedback={}", root.get("promptFeedback"));
 				return null;
 			}
 			JSONObject content = (JSONObject) ((JSONObject) candidates.get(0)).get("content");
 			if (content == null) {
+				log.warn("Gemini 응답에 content 없음 finishReason={}", ((JSONObject) candidates.get(0)).get("finishReason"));
 				return null;
 			}
 			JSONArray parts = (JSONArray) content.get("parts");
