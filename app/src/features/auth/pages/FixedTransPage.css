@@ -5,6 +5,9 @@
   overflow: visible;
   display: flex;
   flex-direction: column;
+  /* 좌우 여백을 줄여 목록 행이 더 넓게 보이도록(기본 .info-card 는 30px / 모바일 20px) */
+  padding-left: 18px;
+  padding-right: 18px;
 }
 
 .ftList {
@@ -40,7 +43,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 14px 6px;
+  padding: 14px 4px;
   min-height: 64px;
   box-sizing: border-box;
   border-bottom: 1px solid var(--border-subtle);
@@ -133,6 +136,11 @@
    상단 '추가' 버튼은 공용 <Button variant="primary" size="sm" pill>로 렌더(캘린더뷰 '＋ 추가'와 동일). */
 
 @media (max-width: 640px) {
+  .info-card.ftMainCard {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
   .ftRow {
     flex-wrap: nowrap;
     gap: 8px;

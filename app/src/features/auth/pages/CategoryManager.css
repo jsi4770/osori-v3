@@ -26,6 +26,9 @@
   justify-content: center;
   width: 38px;
   height: 38px;
+  /* 전역 button { padding: 0.6em 1.2em } 이 38px 안에서 아이콘 자리를 0으로 만들어 안 보였다 */
+  padding: 0;
+  box-sizing: border-box;
   border-radius: 50%;
   border: 1px solid var(--border-subtle);
   background: var(--surface);
