@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { apiFetch } from "../../../api/http";
 import { useAuth } from "../../../context/AuthContext";
 import { useFeedback } from "../../../context/FeedbackContext";
+import { KAKAO_REDIRECT_URI } from "../kakao";
 
 export default function KakaoCallback() {
   const navigate = useNavigate();
@@ -17,9 +18,8 @@ export default function KakaoCallback() {
     if (code && !hasCalled.current) {
       hasCalled.current = true; // 실행됨으로 표시
 
-      // 인가 요청 때 쓴 것과 똑같은 콜백 URL(현재 창의 origin 기준 — beta/v3 등 배포 도메인이
-      // 여러 개여도 항상 지금 접속한 도메인과 일치)을 그대로 서버에 넘겨야 카카오 토큰 교환이 통과한다.
-      const redirectUri = `${window.location.origin}/auth/kakao/callback`;
+      // 인가 요청 때 쓴 것과 똑같은 콜백 URL을 그대로 서버에 넘겨야 카카오 토큰 교환이 통과한다.
+      const redirectUri = KAKAO_REDIRECT_URI;
 
       apiFetch(`/user/kakao/callback?code=${code}&redirectUri=${encodeURIComponent(redirectUri)}`)
         .then((res) => {

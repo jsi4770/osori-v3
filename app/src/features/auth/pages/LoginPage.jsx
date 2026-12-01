@@ -6,6 +6,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { useAppReady } from "../../../context/AppReadyContext";
 import { useFeedback } from "../../../context/FeedbackContext";
 import { Button } from "../../../components/ui";
+import { KAKAO_AUTH_URL } from "../kakao";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -16,10 +17,6 @@ export default function LoginPage() {
 
   // 로그인 화면은 기다릴 데이터가 없으므로 마운트 즉시 스플래시에 "준비됐다"고 알린다.
   useEffect(() => { markReady(); }, [markReady]);
-
-  const REST_API_KEY = "0a83fd7608e0074b1c448e2add1f2632";
-  const REDIRECT_URI = `${window.location.origin}/auth/kakao/callback`;
-  const KAKAO_AUTH_URL = `https://kauth.kakao.com/oauth/authorize?client_id=${REST_API_KEY}&redirect_uri=${REDIRECT_URI}&response_type=code&prompt=login`;
 
   const [form, setForm] = useState({
     email: "",
