@@ -41,6 +41,12 @@ const ExpenseForm = () => {
     return `${year}-${month}-${day}`;
   };
 
+  // 터치 기기에서 진입하자마자 autoFocus 하면 키보드가 자동으로 올라와 화면이 밀린다.
+  // 데스크톱이거나, 빠른 입력 바로가기(?quick=1)로 일부러 들어온 경우에만 자동 포커스한다.
+  const shouldAutoFocusNl =
+    searchParams.get('quick') === '1' ||
+    !(typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches);
+
   // PWA 홈 화면 바로가기(빠른 수입 입력)는 ?type=IN 으로 들어온다 → 처음부터 수입 모드로 시작.
   // (?quick=1 로 오는 빠른 지출 입력은 NL 입력창의 autoFocus로 이미 커서가 잡힌다.)
   const [formData, setFormData] = useState(() => {
@@ -422,7 +428,7 @@ const ExpenseForm = () => {
                   value={nlText}
                   onChange={handleNlTextChange}
                   disabled={nlParsing}
-                  autoFocus
+                  autoFocus={shouldAutoFocusNl}
                 />
                 <button
                   type="submit"
