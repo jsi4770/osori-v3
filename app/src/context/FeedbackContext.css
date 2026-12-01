@@ -8,7 +8,9 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  max-width: min(92vw, 420px);
+  /* left:50% 로 놓인 absolute/fixed 요소는 가용폭이 화면 절반이라 width 가 없으면 문구가 일찍 줄바꿈된다 */
+  width: max-content;
+  max-width: min(92vw, 480px);
   z-index: 2000;
   pointer-events: none;
 }
